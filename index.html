@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Advanced Twitter Clone</title>
+
+<style>
+:root{
+--blue:#1da1f2;
+--bg:#f5f8fa;
+--card:white;
+--text:black;
+}
+
+.dark{
+--bg:#15202b;
+--card:#192734;
+--text:white;
+}
+
+body{
+margin:0;
+font-family:Arial, Helvetica, sans-serif;
+background:var(--bg);
+color:var(--text);
+}
+
+/* AUTH */
+#auth{
+display:flex;
+justify-content:center;
+align-items:center;
+height:100vh;
+background:var(--blue);
+}
+
+.box{
+background:white;
+padding:30px;
+border-radius:10px;
+width:320px;
+text-align:center;
+}
+
+input{
+width:100%;
+padding:10px;
+margin-bottom:10px;
+border-radius:5px;
+border:1px solid #ccc;
+}
+
+button{
+background:var(--blue);
+color:white;
+border:none;
+padding:8px 12px;
+border-radius:5px;
+cursor:pointer;
+}
+
+.switch{
+color:var(--blue);
+cursor:pointer;
+font-size:14px;
+}
+
+.error{
+color:red;
+font-size:14px;
+}
+
+/* HOME */
+#app{
+display:none;
+height:100vh;
+flex-direction:column;
+}
+
+.header{
+padding:15px;
+text-align:center;
+font-weight:bold;
+border-bottom:1px solid gray;
+position:relative;
+}
+
+.darkToggle{
+position:absolute;
+left:15px;
+cursor:pointer;
+}
+
+.logout{
+position:absolute;
+right:15px;
+cursor:pointer;
+color:var(--blue);
+}
+
+.feed{
+flex:1;
+overflow-y:auto;
+padding-bottom:60px;
+}
+
+.tweetBox{
+padding:10px;
+background:var(--card);
+border-bottom:1px solid gray;
+}
+
+textarea{
+width:100%;
+height:60px;
+resize:none;
+}
+
+.tweet{
+background:var(--card);
+margin:10px;
+padding:10px;
+border-radius:8px;
+}
+
+.icons span{
+margin-right:15px;
+cursor:pointer;
+}
+
+.comment{
+font-size:13px;
+margin-top:5px;
+padding-left:10px;
+}
+
+/* Bottom Nav */
+.nav{
+position:fixed;
+bottom:0;
+width:100%;
+background:var(--card);
+display:flex;
+justify-content:space-around;
+padding:10px 0;
+border-top:1px solid gray;
+font-size:20px;
+}
+
+.profile{
+padding:20px;
+}
+.verified{
+color:var(--blue);
+font-weight:bold;
+}
+.hidden{display:none;}
+</style>
+</head>
+<body>
+
+<!-- AUTH -->
+<div id="auth">
+<div class="box">
+<h2 id="title">Login</h2>
+<div class="error" id="error"></div>
+<input id="user" placeholder="Username">
+<input id="pass" type="password" placeholder="Password">
+<button onclick="login()" id="mainBtn">Login</button>
+<p class="switch" onclick="toggle()">Don't have account? Sign up</p>
+</div>
+</div>
+
+<!-- APP -->
+<div id="app">
+
+<div class="header">
+<span class="darkToggle" onclick="toggleDark()">🌙</span>
+Home
+<span class="logout" onclick="logout()">Logout</span>
+</div>
+
+<div id="homePage">
+
+<div class="tweetBox">
+<textarea id="tweetInput" placeholder="What's happening?"></textarea>
+<button onclick="postTweet()">Tweet</button>
+</div>
+
+<div class="feed" id="feed"></div>
+
+</div>
+
+<div id="profilePage" class="hidden profile">
+<h2 id="profileName"></h2>
+<p class="verified">✔ Verified Account</p>
+<p>Total Tweets: <span id="tweetCount"></span></p>
+</div>
+
+<div class="nav">
+<span onclick="showHome()">🏠</span>
+<span onclick="showProfile()">👤</span>
+</div>
+
+</div>
+
+<script>
+
+let signupMode=false;
+
+/* AUTO LOGIN */
+window.onload=function(){
+let u=localStorage.getItem("currentUser");
+if(u){showApp();}
+}
+
+/* TOGGLE LOGIN/SIGNUP */
+function toggle(){
+signupMode=!signupMode;
+document.getElementById("error").innerText="";
+if(signupMode){
+document.getElementById("title").innerText="Sign Up";
+document.getElementById("mainBtn").innerText="Sign Up";
+}else{
+document.getElementById("title").innerText="Login";
+document.getElementById("mainBtn").innerText="Login";
+}
+}
+
+/* LOGIN */
+function login(){
+let u=document.getElementById("user").value.trim();
+let p=document.getElementById("pass").value.trim();
+let err=document.getElementById("error");
+
+let users=JSON.parse(localStorage.getItem("users"))||[];
+
+if(signupMode){
+if(u===""||p===""){err.innerText="Fill all fields";return;}
+if(users.find(x=>x.user===u)){err.innerText="User exists";return;}
+users.push({user:u,pass:p});
+localStorage.setItem("users",JSON.stringify(users));
+alert("Signup Successful 🎉");
+}
+
+let valid=users.find(x=>x.user===u && x.pass===p);
+if(!valid){err.innerText="Invalid Credentials";return;}
+
+localStorage.setItem("currentUser",u);
+showApp();
+}
+
+/* SHOW APP */
+function showApp(){
+document.getElementById("auth").style.display="none";
+document.getElementById("app").style.display="flex";
+showHome();
+loadTweets();
+}
+
+/* LOGOUT */
+function logout(){
+localStorage.removeItem("currentUser");
+location.reload();
+}
+
+/* DARK MODE */
+function toggleDark(){
+document.body.classList.toggle("dark");
+}
+
+/* POST TWEET */
+function postTweet(){
+let text=document.getElementById("tweetInput").value.trim();
+if(text==="") return alert("Write something!");
+let user=localStorage.getItem("currentUser");
+
+let tweets=JSON.parse(localStorage.getItem("tweets"))||[];
+tweets.unshift({user:user,text:text,likes:0,comments:[]});
+localStorage.setItem("tweets",JSON.stringify(tweets));
+document.getElementById("tweetInput").value="";
+loadTweets();
+}
+
+/* LOAD TWEETS */
+function loadTweets(){
+let feed=document.getElementById("feed");
+feed.innerHTML="";
+let tweets=JSON.parse(localStorage.getItem("tweets"))||[];
+
+tweets.forEach((t,i)=>{
+let div=document.createElement("div");
+div.className="tweet";
+div.innerHTML=`
+<strong>${t.user} <span class="verified">✔</span></strong>
+<p>${t.text}</p>
+<div class="icons">
+<span onclick="like(${i})">❤️ ${t.likes}</span>
+<span onclick="comment(${i})">💬 ${t.comments.length}</span>
+</div>
+<div id="c${i}"></div>
+`;
+feed.appendChild(div);
+
+t.comments.forEach(c=>{
+let p=document.createElement("div");
+p.className="comment";
+p.innerText="💬 "+c;
+document.getElementById("c"+i).appendChild(p);
+});
+});
+}
+
+/* LIKE */
+function like(i){
+let tweets=JSON.parse(localStorage.getItem("tweets"));
+tweets[i].likes++;
+localStorage.setItem("tweets",JSON.stringify(tweets));
+loadTweets();
+}
+
+/* COMMENT */
+function comment(i){
+let text=prompt("Enter comment:");
+if(!text) return;
+let tweets=JSON.parse(localStorage.getItem("tweets"));
+tweets[i].comments.push(text);
+localStorage.setItem("tweets",JSON.stringify(tweets));
+loadTweets();
+}
+
+/* PROFILE */
+function showProfile(){
+document.getElementById("homePage").classList.add("hidden");
+document.getElementById("profilePage").classList.remove("hidden");
+
+let user=localStorage.getItem("currentUser");
+document.getElementById("profileName").innerText=user+" ✔";
+let tweets=JSON.parse(localStorage.getItem("tweets"))||[];
+let count=tweets.filter(t=>t.user===user).length;
+document.getElementById("tweetCount").innerText=count;
+}
+
+function showHome(){
+document.getElementById("profilePage").classList.add("hidden");
+document.getElementById("homePage").classList.remove("hidden");
+}
+
+</script>
+
+</body>
+</html>
